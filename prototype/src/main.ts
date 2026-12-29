@@ -540,7 +540,12 @@ $('copy').addEventListener('click', async () => {
   }
 });
 $<HTMLInputElement>('files').addEventListener('change', (e) => {
-  const chosen = fromFiles([...((e.target as HTMLInputElement).files ?? [])]);
+  const input = e.target as HTMLInputElement;
+  const files = [...(input.files ?? [])];
+  input.value = '';
+  // 選び終わる前に始めていたら、見ている途中の投稿を入れ替えない
+  if (opening || !$('play').hidden) return;
+  const chosen = fromFiles(files);
   if (!chosen.length) return;
   release(posts);
   posts = chosen;

@@ -33,8 +33,10 @@ const MAX_ACCEPTED = 0.6;
 /** 顔が見えない間が空いたら、続いていたとはみなさない */
 const MAX_GAP_MS = 500;
 const MIN_SAMPLES = 3;
-/** 1秒続けてこれより低ければ、基準を下げる(高い基準のままだと、その後の笑いを拾えない) */
+/** 基準よりこれだけ低い顔が続いたら、基準を下げる(高い基準のままだと、その後の笑いを拾えない) */
 const DROP = 0.1;
+/** 見ている間に下げるまでの時間。口を結んで笑いをこらえただけでは下げない */
+const DROP_HOLD_MS = 3000;
 
 const median = (xs: number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
 
@@ -52,6 +54,7 @@ export class Judge {
   private last: number | null = null;
   /** 真顔ではないかもしれない顔から決めた基準か */
   private provisional = false;
+  private lowFrom: number | null = null;
 
   constructor(options: Partial<JudgeOptions> = {}) {
     this.o = { ...defaults, ...options };
@@ -91,6 +94,7 @@ export class Judge {
     if (score === null) return null;
     if (this.last !== null && t - this.last > MAX_GAP_MS) {
       this.breakRun();
+      this.lowFrom = null;
       if (this.phase === 'calibrating') this.recent = [];
     }
     this.last = t;
@@ -106,9 +110,14 @@ export class Judge {
     }
 
     this.recent = this.recent.filter((s) => t - s.t <= 1000);
-    // 見ている間は、確かな基準を動かさない。口を結んで笑いをこらえただけで下がると、戻った顔を笑いに数えてしまう
-    const mayDrop = this.phase === 'settling' || (this.phase === 'watching' && this.provisional);
-    if (mayDrop && t - this.recent[0]!.t >= 800 && this.middle() < this.baseline - DROP) this.learn(false);
+    this.lowFrom = score < this.baseline - DROP ? (this.lowFrom ?? t) : null;
+    // 見ている間は、確かな基準を動かさない。下げた後に元の顔へ戻ると、笑いに数えてしまう
+    const mayDrop = this.phase === 'settling'
+      || (this.phase === 'watching' && this.provisional && this.lowFrom !== null && t - this.lowFrom >= DROP_HOLD_MS);
+    if (mayDrop && t - this.recent[0]!.t >= 800 && this.middle() < this.baseline - DROP) {
+      this.baseline = this.middle();
+      this.provisional = false;
+    }
     const rise = score - this.baseline;
 
     if (this.phase === 'settling') {
