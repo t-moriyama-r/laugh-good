@@ -13,6 +13,8 @@ export interface JudgeOptions {
   settleMs: number;
   /** 真顔に少し足りないまま落ち着いたとき、いまの顔を真顔として覚え直すまでの時間 */
   settleLimitMs: number;
+  /** 真顔に戻らないまま、本人にいまの顔で始めるかを聞くまでの時間 */
+  stuckMs: number;
 }
 
 export const defaults: JudgeOptions = {
@@ -21,10 +23,13 @@ export const defaults: JudgeOptions = {
   holdMs: 250,
   settleMs: 300,
   settleLimitMs: 5000,
+  stuckMs: 10_000,
 };
 
 /** 笑いながら始めた人の基準が高くなりすぎると、その後の笑いを拾えない */
 const MAX_BASELINE = 0.35;
+/** 本人が真顔だと言ったときの上限。これより高いと、どれだけ笑っても届かない */
+const MAX_ACCEPTED = 0.6;
 /** 顔が見えない間が空いたら、続いていたとはみなさない */
 const MAX_GAP_MS = 500;
 const MIN_SAMPLES = 3;
@@ -45,6 +50,8 @@ export class Judge {
   private count = 0;
   private settleFrom: number | null = null;
   private last: number | null = null;
+  /** 真顔ではないかもしれない顔から決めた基準か */
+  private provisional = false;
 
   constructor(options: Partial<JudgeOptions> = {}) {
     this.o = { ...defaults, ...options };
@@ -57,6 +64,19 @@ export class Judge {
     this.peak = 0;
     this.settleFrom = null;
     this.breakRun();
+  }
+
+  /** 真顔に戻るのを待ち続けているか。もともと口角が高い人は、ここで止まる */
+  get stuck(): boolean {
+    return this.phase === 'settling' && this.settleFrom !== null && this.last !== null && this.last - this.settleFrom >= this.o.stuckMs;
+  }
+
+  /** 本人が真顔だと言った、いまの顔で始める */
+  accept(): void {
+    if (!this.stuck) return;
+    this.baseline = Math.min(MAX_ACCEPTED, this.middle());
+    this.provisional = true;
+    this.watch();
   }
 
   /** 真顔を覚え直す */
@@ -78,7 +98,7 @@ export class Judge {
 
     if (this.phase === 'calibrating') {
       if (t - this.recent[0]!.t < this.o.calibrateMs || this.recent.length < MIN_SAMPLES) return null;
-      this.learn();
+      this.learn(this.middle() >= MAX_BASELINE);
       this.phase = 'settling';
       this.settleFrom = null;
       this.peak = 0;
@@ -86,7 +106,9 @@ export class Judge {
     }
 
     this.recent = this.recent.filter((s) => t - s.t <= 1000);
-    if (t - this.recent[0]!.t >= 800 && this.middle() < this.baseline - DROP) this.learn();
+    // 見ている間は、確かな基準を動かさない。口を結んで笑いをこらえただけで下がると、戻った顔を笑いに数えてしまう
+    const mayDrop = this.phase === 'settling' || (this.phase === 'watching' && this.provisional);
+    if (mayDrop && t - this.recent[0]!.t >= 800 && this.middle() < this.baseline - DROP) this.learn(false);
     const rise = score - this.baseline;
 
     if (this.phase === 'settling') {
@@ -95,7 +117,7 @@ export class Judge {
       // 笑い続けている間は、待っても始めない。覚え直しても次の投稿をすぐ笑いに数えてしまうため
       const settled = this.recent.length >= MIN_SAMPLES && this.middle() < MAX_BASELINE + this.o.threshold / 2;
       if (settled && t - this.settleFrom >= this.o.settleLimitMs) {
-        this.learn();
+        this.learn(true);
         return this.watch();
       }
       return null;
@@ -117,8 +139,9 @@ export class Judge {
     return 'ready';
   }
 
-  private learn(): void {
+  private learn(provisional: boolean): void {
     this.baseline = Math.min(MAX_BASELINE, this.middle());
+    this.provisional = provisional;
   }
 
   private middle(): number {

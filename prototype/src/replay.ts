@@ -45,9 +45,10 @@ export class Replay {
 
   clear(canvas: HTMLCanvasElement): void {
     clearTimeout(this.timer);
-    for (const f of this.frames) f.context.clearRect(-WIDTH, 0, WIDTH * 2, HEIGHT);
     this.pool.push(...this.frames);
     this.frames = [];
+    // 3秒を過ぎて使い回しに戻したものにも、映像が残っている
+    for (const f of this.pool) f.context.clearRect(0, 0, WIDTH, HEIGHT);
     canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
   }
 
