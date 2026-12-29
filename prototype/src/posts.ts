@@ -26,8 +26,9 @@ export async function bundled(): Promise<{ posts: Post[]; sample: boolean }> {
     const res = await fetch('./pack/manifest.json');
     const names: unknown = res.ok ? await res.json() : null;
     if (Array.isArray(names)) {
-      const posts = names
-        .filter((n): n is string => typeof n === 'string' && safeName.test(n))
+      const usable = names.filter((n): n is string => typeof n === 'string' && safeName.test(n));
+      if (usable.length < names.length) console.warn(`pack: 使えない名前が${names.length - usable.length}件ある(半角の英数字、-、_ だけにする)`);
+      const posts = usable
         .slice(0, passLine.posts)
         .map((n): Post => ({ kind: video.test(n) ? 'video' : 'photo', src: `./pack/${n}` }));
       if (posts.length) return { posts, sample: false };

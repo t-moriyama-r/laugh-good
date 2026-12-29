@@ -17,6 +17,8 @@ ol{padding-left:1.4em}
 .main{background:var(--red)}
 .sub{background:#2f2f2f}
 .button:disabled{opacity:.45;cursor:default}
+.wait .button:disabled{opacity:1}
+h1:focus,#message:focus{outline:none}
 .button input{position:absolute;opacity:0;width:1px;height:1px}
 .button:focus-visible,.button:focus-within,.quit:focus-visible{outline:3px solid #fff;outline-offset:2px}
 
@@ -33,7 +35,7 @@ ol{padding-left:1.4em}
 #level{position:absolute;inset:0 auto 0 0;width:0;border-radius:3px;background:var(--yellow)}
 #line{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--red)}
 .smiled .cam{width:46%}
-.smiled .rec,.smiled .meter,.smiled .count{display:none}
+.smiled .meter,.smiled .count{display:none}
 .count{position:absolute;z-index:2;top:calc(16px + env(safe-area-inset-top));left:0;right:0;text-align:center;font-weight:700;text-shadow:0 1px 3px #000;pointer-events:none}
 .quit{position:absolute;z-index:3;top:calc(10px + env(safe-area-inset-top));right:8px;min-height:44px;padding:0 10px;border:0;background:none;font-weight:700;text-shadow:0 1px 3px #000;cursor:pointer}
 .side{position:absolute;z-index:2;right:10px;bottom:168px;padding:0;list-style:none;display:grid;gap:16px;text-align:center;font-size:12px;text-shadow:0 1px 3px #000}
