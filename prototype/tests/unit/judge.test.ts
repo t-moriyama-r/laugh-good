@@ -107,6 +107,26 @@ describe('次の投稿へ', () => {
     expect(f.judge.phase).toBe('watching');
     expect(f.judge.baseline).toBeCloseTo(0.3);
   });
+  it('見ている間に一度口を結んでも、戻った顔を笑いにしない', () => {
+    const f = started(0.34).run(1200, 0).run(2000, 0.34);
+    expect(f.names()).not.toContain('smile');
+    expect(f.judge.baseline).toBeCloseTo(0.34);
+  });
+  it('もともと口角がとても高い人は、10秒後に本人の合図で始められ、そこからの笑いも拾う', () => {
+    const f = new Feeder(new Judge()).run(11_000, 0.55);
+    expect(f.judge.stuck).toBe(false);
+    f.run(2000, 0.55);
+    expect(f.judge.stuck).toBe(true);
+    f.judge.accept();
+    expect(f.judge.phase).toBe('watching');
+    expect(f.run(1000, 0.55).names()).not.toContain('smile');
+    expect(f.run(500, 0.95).names().at(-1)).toBe('smile');
+  });
+  it('待っていないときの合図は、何もしない', () => {
+    const f = started();
+    f.judge.accept();
+    expect(f.judge.baseline).toBeCloseTo(0.05);
+  });
   it('真顔を覚えている間は、飛ばせない', () => {
     const f = new Feeder(new Judge()).run(500, 0.05);
     f.judge.next();

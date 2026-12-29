@@ -56,6 +56,8 @@ const comeBack = (page: Page) => page.evaluate(() => {
 
 /** こらえて次へ進み、感覚を答える */
 async function resist(page: Page, feeling = '笑ってない'): Promise<void> {
+  await expect(button(page, '次へ')).toBeEnabled();
+  await page.waitForTimeout(400); // 見ている時間
   await button(page, '次へ').click();
   await button(page, feeling).click();
 }
@@ -126,11 +128,27 @@ test('表示できない写真は飛ばし、見た枚数に入れない', async
   await page.locator('#files').setInputFiles([
     { name: 'a.heic', mimeType: 'image/heic', buffer: Buffer.from('x') },
     { name: 'b.mov', mimeType: 'video/quicktime', buffer: Buffer.from('x') },
+    { name: 'd.mp4', mimeType: 'video/mp4', buffer: readFileSync('tests/fixtures/sound-only.mp4') }, // 音だけ読める
     photos[0]!,
   ].map((f) => (typeof f === 'string' ? { name: 'c.jpg', mimeType: 'image/jpeg', buffer: readFileSync(f) } : f)));
   await begin(page);
   await resist(page);
-  await expect(page.getByLabel('結果の文字')).toHaveValue(/見た枚数: 1\(表示できず飛ばした 2\)/);
+  await expect(page.getByLabel('結果の文字')).toHaveValue(/見た枚数: 1\(表示できず飛ばした 3\)/);
+});
+
+test('真顔でも笑って見える人は、自分の合図で始められる', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => void (window.__score = 0.55));
+  await begin(page);
+  await expect(page.locator('#message')).toContainText('真顔に戻ると');
+  await expect(button(page, 'これが真顔なので始める')).toBeHidden();
+  await button(page, 'これが真顔なので始める').click({ timeout: 20_000 });
+  await expect(photo(page)).toBeVisible();
+  await expect(button(page, '次へ')).toBeEnabled();
+  await page.waitForTimeout(600);
+  await expect(page.locator('#goods')).toHaveText('0');
+  await face(page, 0.95);
+  await expect(page.locator('#goods')).toHaveText('1');
 });
 
 test.describe('カメラの止め忘れが無い', () => {

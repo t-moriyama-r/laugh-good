@@ -10,6 +10,7 @@ const camera = $<HTMLVideoElement>('camera');
 const replayView = $<HTMLCanvasElement>('replay');
 const goButton = $<HTMLButtonElement>('go');
 const nextButton = $<HTMLButtonElement>('next');
+const acceptButton = $('accept');
 
 const SAMPLE_MS = 100;
 const VIDEO_LIMIT_S = 15;
@@ -32,6 +33,8 @@ let streak = 0;
 
 // カメラと判定
 let detector: Detector | null = null;
+let preparing: Promise<Detector> | null = null;
+let opening = false;
 let stream: MediaStream | null = null;
 /** カメラを開く、止めるたびに増やす。待っている間に変わっていたら、その続きはしない */
 let turn = 0;
@@ -106,7 +109,7 @@ function describeSet(): void {
   $('set').textContent = sample
     ? `見本の写真が${posts.length}枚あります。笑えるかを試すには、自分の写真や動画を${passLine.posts}枚まで選んでください。`
     : `${posts.length}枚を見ます。`;
-  goButton.disabled = posts.length === 0;
+  goButton.disabled = posts.length === 0 || opening;
 }
 
 function problem(text: string): void {
@@ -129,9 +132,11 @@ async function openCamera(tell: (text: string) => void): Promise<boolean> {
   const cancelled = () => mine !== turn || document.hidden;
   try {
     if (!detector) tell('判定の部品（約15MB）を読み込んでいます。');
-    detector ??= await createDetector();
+    preparing ??= createDetector();
+    detector = await preparing;
   } catch (e) {
     console.error(e);
+    preparing = null;
     if (mine === turn) tell('判定の部品を読み込めませんでした。通信を確かめて、もう一度押してください。');
     return false;
   }
@@ -185,13 +190,18 @@ function watchTrack(opened: MediaStream): void {
 }
 
 async function start(): Promise<void> {
-  if (goButton.disabled) return;
-  goButton.disabled = true;
+  if (opening) return;
+  opening = true;
+  const lock = (on: boolean) => {
+    for (const id of ['go', 'last', 'files']) $<HTMLButtonElement | HTMLInputElement>(id).disabled = on;
+  };
+  lock(true);
   problem('');
   activeMs = 0;
   batteryFrom = await battery();
   const ok = await openCamera(problem);
-  goButton.disabled = false;
+  opening = false;
+  lock(false);
   if (!ok) return;
   judge = new Judge();
   entries = [];
@@ -229,6 +239,8 @@ function open(): void {
   counts();
   $('stage').replaceChildren();
   nextButton.disabled = true;
+  nextButton.hidden = false;
+  acceptButton.hidden = true;
   if (posts[index]!.kind === 'photo') new Image().src = posts[index]!.src;
   setStep('watch');
   judge.next();
@@ -244,11 +256,16 @@ function reveal(): void {
   const post = posts[index]!;
   const media = post.kind === 'photo' ? new Image() : document.createElement('video');
   loading = true;
+  nextButton.hidden = false;
+  acceptButton.hidden = true;
+  say('読み込んでいます。');
   const current = () => media.isConnected && loading;
   const limit = window.setTimeout(() => failed(), LOAD_LIMIT_MS);
   const ready = () => {
     clearTimeout(limit);
     if (!current()) return;
+    // 音だけ読めて、映像を出せない動画がある
+    if (media instanceof HTMLVideoElement && !media.videoWidth) return failed();
     loading = false;
     watchFrom = performance.now();
     nextButton.disabled = false;
@@ -309,12 +326,18 @@ function tick(now: number): void {
   $('level').style.width = `${(score ?? 0) * 100}%`;
   const event = judge.feed(now, score);
   $('line').style.left = `${Math.min(98, (judge.baseline + defaults.threshold) * 100)}%`;
-  if (event === 'ready') reveal();
+  if (event === 'ready') return reveal();
   if (event === 'smile') smiled();
   else if (score === null) say('顔が見えません。正面を向いて、明るい場所で見てください。');
   else if (judge.phase === 'calibrating') say('真顔を覚えています。そのまま2秒待ってください。');
-  else if (judge.phase === 'settling') say('真顔に戻ると、次が出ます。');
+  else if (judge.phase === 'settling') waitForNeutral();
   else say(hint);
+}
+
+function waitForNeutral(): void {
+  nextButton.hidden = judge.stuck;
+  acceptButton.hidden = !judge.stuck;
+  say(judge.stuck ? 'まだ笑顔に見えています。真顔のつもりなら、下のボタンで始めてください。' : '真顔に戻ると、次が出ます。');
 }
 
 function stopWatching(): void {
@@ -376,7 +399,7 @@ function pause(): void {
   const playing = !$('play').hidden;
   if (!stream && !(playing && step === 'pause')) {
     // 始める前か、カメラを開いている途中。途中なら、開いてもすぐ止まる
-    if (goButton.disabled && !$('start').hidden && posts.length) problem('画面を離れたので止めました。もう一度押してください。');
+    if (opening) problem('画面を離れたので止めました。もう一度押してください。');
     turn++;
     return;
   }
@@ -480,6 +503,11 @@ function rows(id: string, data: readonly (readonly (string | boolean)[])[]): voi
 
 goButton.addEventListener('click', () => void start());
 nextButton.addEventListener('click', pass);
+acceptButton.addEventListener('click', () => {
+  if (step !== 'watch' || !judge.stuck) return;
+  judge.accept();
+  reveal();
+});
 $('skip').addEventListener('click', askFeeling);
 $('send').addEventListener('click', () => {
   sent = true;
@@ -495,7 +523,10 @@ $('again').addEventListener('click', () => show('start'));
 $('last').addEventListener('click', () => show('result'));
 $('stage').addEventListener('click', () => {
   const v = $('stage').querySelector('video');
-  if (v?.muted) v.muted = false;
+  if (hint && v && step === 'watch') {
+    v.muted = false;
+    v.play().catch(() => {});
+  }
   hint = '';
 });
 $('copy').addEventListener('click', async () => {
