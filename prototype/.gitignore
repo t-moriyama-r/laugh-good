@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-e2e/
+test-results/
+playwright-report/
+# 部品は scripts/assets.mjs が用意する
+public/lib/
+# テスト用の投稿。人の顔や自分の写真が入るので、リポジトリには入れない
+public/pack/
+__pycache__/

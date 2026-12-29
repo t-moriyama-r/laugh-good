@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>にらめっこの試作</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<main id="app">
+
+<section id="start" class="page">
+  <h1>にらめっこの試作</h1>
+  <p class="lead">真顔で写真や動画を見てください。笑ったら負けです。</p>
+  <ol>
+    <li>はじめの2秒は、真顔でカメラを見る</li>
+    <li>笑わなかったら「次へ」を押すか、上にめくる</li>
+    <li>1枚ごとに、自分では笑ったと思うかを答える</li>
+  </ol>
+  <div class="note">
+    <b>カメラの映像は、この画面の外に出ません</b>
+    <p>笑ったかどうかは、この端末の中で判定します。見ている間は録画し、次へ進むと消します。「送る」を押しても、押したことを数えるだけで顔は送りません。</p>
+  </div>
+  <p id="set" class="set">投稿を読み込んでいます</p>
+  <label class="button sub">自分の写真や動画で試す<input id="files" type="file" accept="image/*,video/*" multiple></label>
+  <button id="go" class="button main" disabled>カメラを使って始める</button>
+  <p id="problem" class="problem" role="alert" hidden></p>
+</section>
+
+<section id="play" class="play" hidden>
+  <div id="stage"></div>
+  <div class="cam" id="cam">
+    <video id="camera" playsinline muted></video>
+    <canvas id="replay" width="240" height="320" hidden></canvas>
+    <span class="rec">録画中</span>
+    <i class="meter"><i id="level"></i><i id="line"></i></i>
+  </div>
+  <div class="count" id="count"></div>
+  <ul class="side">
+    <li><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20"/><path d="M13 27c2 8 20 8 22 0z"/><circle cx="17" cy="19" r="2.6"/><circle cx="31" cy="19" r="2.6"/></svg><b id="goods">0</b><span>Good!</span></li>
+    <li><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20"/><path d="M15 31h18" class="mouth"/><circle cx="17" cy="19" r="2.6"/><circle cx="31" cy="19" r="2.6"/></svg><b id="streak">0</b><span>こらえた</span></li>
+  </ul>
+  <div class="lost" id="lost" hidden><b>笑ったら負け</b><span>投稿者にGood!</span></div>
+  <div class="foot">
+    <p id="message" role="status"></p>
+    <div class="row" id="on-watch"><button id="next" class="button main" disabled>次へ</button></div>
+    <div class="row" id="on-send" hidden><button id="skip" class="button sub">送らずに次へ</button><button id="send" class="button main">この顔を送る</button></div>
+    <div class="row" id="on-feel" hidden><button data-feel="laughed" class="button sub">笑った</button><button data-feel="grinned" class="button sub">ニヤッとした</button><button data-feel="none" class="button sub">笑ってない</button></div>
+    <div class="row" id="on-pause" hidden><button id="resume" class="button main">カメラを使って続ける</button></div>
+  </div>
+  <button id="quit" class="quit">終える</button>
+</section>
+
+<section id="result" class="page" hidden>
+  <h1>結果</h1>
+  <p id="verdict" class="lead"></p>
+  <table>
+    <thead><tr><th>見るもの</th><th>線（仮）</th><th>結果</th></tr></thead>
+    <tbody id="lines"></tbody>
+  </table>
+  <table>
+    <thead><tr><th>自分の感覚</th><th>判定は笑い</th><th>判定は真顔</th></tr></thead>
+    <tbody id="cross"></tbody>
+  </table>
+  <p>下の文字をコピーして送ってください。数字だけで、顔や写真の名前は入りません。</p>
+  <textarea id="report" readonly rows="8" aria-label="結果の文字"></textarea>
+  <button id="copy" class="button main">結果をコピー</button>
+  <button id="again" class="button sub">はじめに戻る</button>
+</section>
+
+</main>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
