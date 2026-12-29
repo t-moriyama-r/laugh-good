@@ -14,7 +14,7 @@
 <main id="app">
 
 <section id="start" class="page">
-  <h1>にらめっこの試作</h1>
+  <h1 tabindex="-1">にらめっこの試作</h1>
   <p class="lead">真顔で写真や動画を見てください。笑ったら負けです。</p>
   <ol>
     <li>はじめの2秒は、真顔でカメラを見る</li>
@@ -27,6 +27,7 @@
   </div>
   <p id="set" class="set">投稿を読み込んでいます</p>
   <label class="button sub">自分の写真や動画で試す<input id="files" type="file" accept="image/*,video/*" multiple></label>
+  <button id="last" class="button sub" hidden>前の結果を見る</button>
   <button id="go" class="button main" disabled>カメラを使って始める</button>
   <p id="problem" class="problem" role="alert" hidden></p>
 </section>
@@ -36,7 +37,7 @@
   <div class="cam" id="cam">
     <video id="camera" playsinline muted></video>
     <canvas id="replay" width="240" height="320" hidden></canvas>
-    <span class="rec">録画中</span>
+    <span class="rec" id="rec" hidden>録画中</span>
     <i class="meter"><i id="level"></i><i id="line"></i></i>
   </div>
   <div class="count" id="count"></div>
@@ -46,7 +47,7 @@
   </ul>
   <div class="lost" id="lost" hidden><b>笑ったら負け</b><span>投稿者にGood!</span></div>
   <div class="foot">
-    <p id="message" role="status"></p>
+    <p id="message" role="status" tabindex="-1"></p>
     <div class="row" id="on-watch"><button id="next" class="button main" disabled>次へ</button></div>
     <div class="row" id="on-send" hidden><button id="skip" class="button sub">送らずに次へ</button><button id="send" class="button main">この顔を送る</button></div>
     <div class="row" id="on-feel" hidden><button data-feel="laughed" class="button sub">笑った</button><button data-feel="grinned" class="button sub">ニヤッとした</button><button data-feel="none" class="button sub">笑ってない</button></div>
@@ -56,7 +57,7 @@
 </section>
 
 <section id="result" class="page" hidden>
-  <h1>結果</h1>
+  <h1 tabindex="-1">結果</h1>
   <p id="verdict" class="lead"></p>
   <table>
     <thead><tr><th>見るもの</th><th>線（仮）</th><th>結果</th></tr></thead>

@@ -11,7 +11,7 @@ export interface JudgeOptions {
   holdMs: number;
   /** 真顔に戻ったとみなすまでの時間 */
   settleMs: number;
-  /** 真顔に戻らないとき、いまの顔を真顔として覚え直すまでの時間 */
+  /** 真顔に少し足りないまま落ち着いたとき、いまの顔を真顔として覚え直すまでの時間 */
   settleLimitMs: number;
 }
 
@@ -28,13 +28,15 @@ const MAX_BASELINE = 0.35;
 /** 顔が見えない間が空いたら、続いていたとはみなさない */
 const MAX_GAP_MS = 500;
 const MIN_SAMPLES = 3;
+/** 1秒続けてこれより低ければ、基準を下げる(高い基準のままだと、その後の笑いを拾えない) */
+const DROP = 0.1;
 
 const median = (xs: number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
 
 export class Judge {
   phase: Phase = 'calibrating';
   baseline = 0;
-  /** いまの投稿を見ている間に、真顔からいちばん上がった幅 */
+  /** 真顔からいちばん上がった幅。笑いと決めたら、そこで止める */
   peak = 0;
 
   private readonly o: JudgeOptions;
@@ -84,12 +86,15 @@ export class Judge {
     }
 
     this.recent = this.recent.filter((s) => t - s.t <= 1000);
+    if (t - this.recent[0]!.t >= 800 && this.middle() < this.baseline - DROP) this.learn();
     const rise = score - this.baseline;
 
     if (this.phase === 'settling') {
       this.settleFrom ??= t;
       if (this.held(t, rise < this.o.threshold / 2, this.o.settleMs)) return this.watch();
-      if (t - this.settleFrom >= this.o.settleLimitMs) {
+      // 笑い続けている間は、待っても始めない。覚え直しても次の投稿をすぐ笑いに数えてしまうため
+      const settled = this.recent.length >= MIN_SAMPLES && this.middle() < MAX_BASELINE + this.o.threshold / 2;
+      if (settled && t - this.settleFrom >= this.o.settleLimitMs) {
         this.learn();
         return this.watch();
       }
@@ -113,7 +118,11 @@ export class Judge {
   }
 
   private learn(): void {
-    this.baseline = Math.min(MAX_BASELINE, median(this.recent.map((s) => s.score)));
+    this.baseline = Math.min(MAX_BASELINE, this.middle());
+  }
+
+  private middle(): number {
+    return median(this.recent.map((s) => s.score));
   }
 
   private breakRun(): void {

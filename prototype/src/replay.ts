@@ -2,41 +2,63 @@
 const WIDTH = 240;
 const HEIGHT = 320;
 const KEEP_MS = 3000;
-const STEP_MS = 120;
+/** 使い回す枚数。毎回作ると、iPhoneのブラウザの上限に当たることがある */
+const FRAMES = 30;
+const LOOP_GAP_MS = 400;
+
+interface Frame {
+  t: number;
+  canvas: HTMLCanvasElement;
+  context: CanvasRenderingContext2D;
+}
 
 export class Replay {
-  private frames: { t: number; image: HTMLCanvasElement }[] = [];
+  private readonly pool: Frame[] = [];
+  private frames: Frame[] = [];
   private timer = 0;
 
   capture(video: HTMLVideoElement, t: number): void {
-    const last = this.frames.at(-1);
-    if (last && t - last.t < STEP_MS) return;
-    const image = document.createElement('canvas');
-    image.width = WIDTH;
-    image.height = HEIGHT;
+    while (this.frames[0] && t - this.frames[0].t > KEEP_MS) this.pool.push(this.frames.shift()!);
+    const frame = this.pool.pop() ?? (this.frames.length < FRAMES ? this.create() : this.frames.shift());
+    if (!frame) return;
     const w = Math.min(video.videoWidth, (video.videoHeight * WIDTH) / HEIGHT);
     const h = (w * HEIGHT) / WIDTH;
-    const x = image.getContext('2d')!;
-    x.translate(WIDTH, 0);
-    x.scale(-1, 1);
-    x.drawImage(video, (video.videoWidth - w) / 2, (video.videoHeight - h) / 2, w, h, 0, 0, WIDTH, HEIGHT);
-    this.frames.push({ t, image });
-    while (this.frames[0] && t - this.frames[0].t > KEEP_MS) this.frames.shift();
+    frame.t = t;
+    frame.context.drawImage(video, (video.videoWidth - w) / 2, (video.videoHeight - h) / 2, w, h, 0, 0, WIDTH, HEIGHT);
+    this.frames.push(frame);
   }
 
+  /** 撮ったときと同じ速さで、くり返し見せる */
   play(canvas: HTMLCanvasElement): void {
-    clearInterval(this.timer);
-    const x = canvas.getContext('2d')!;
-    let i = 0;
-    this.timer = window.setInterval(() => {
-      const f = this.frames[i++ % (this.frames.length || 1)];
-      if (f) x.drawImage(f.image, 0, 0, canvas.width, canvas.height);
-    }, STEP_MS);
+    clearTimeout(this.timer);
+    const x = canvas.getContext('2d');
+    if (!x) return;
+    const step = (i: number) => {
+      const f = this.frames[i];
+      if (!f) return;
+      x.drawImage(f.canvas, 0, 0, canvas.width, canvas.height);
+      const next = this.frames[i + 1];
+      this.timer = window.setTimeout(() => step(next ? i + 1 : 0), next ? next.t - f.t : LOOP_GAP_MS);
+    };
+    step(0);
   }
 
-  clear(canvas?: HTMLCanvasElement): void {
-    clearInterval(this.timer);
+  clear(canvas: HTMLCanvasElement): void {
+    clearTimeout(this.timer);
+    for (const f of this.frames) f.context.clearRect(-WIDTH, 0, WIDTH * 2, HEIGHT);
+    this.pool.push(...this.frames);
     this.frames = [];
-    canvas?.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+    canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+  }
+
+  private create(): Frame | undefined {
+    const canvas = document.createElement('canvas');
+    canvas.width = WIDTH;
+    canvas.height = HEIGHT;
+    const context = canvas.getContext('2d');
+    if (!context) return undefined;
+    context.translate(WIDTH, 0);
+    context.scale(-1, 1);
+    return { t: 0, canvas, context };
   }
 }

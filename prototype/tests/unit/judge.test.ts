@@ -78,7 +78,29 @@ describe('次の投稿へ', () => {
     expect(f.names().slice(-2)).toEqual(['smile', 'ready']);
     expect(f.judge.peak).toBeLessThan(0.1);
   });
-  it('5秒たっても戻らなければ、いまの顔を基準にして始める', () => {
+  it('笑い続けている間は、何秒たっても始めない', () => {
+    const f = started().run(500, 0.9);
+    f.judge.next();
+    f.run(20_000, 0.8);
+    expect(f.names().at(-1)).toBe('smile');
+    f.run(500, 0.05);
+    expect(f.names().at(-1)).toBe('ready');
+  });
+  it('笑いながら始めた人も、真顔に戻るまで始まらない', () => {
+    const f = new Feeder(new Judge()).run(15_000, 0.8);
+    expect(f.names()).toEqual(['calibrated']);
+  });
+  it('高い基準で始めても、真顔に戻れば基準が下がり、笑いを拾える', () => {
+    const f = started().run(500, 0.9);
+    f.judge.next();
+    f.run(5200, 0.3).run(1500, 0.05);
+    expect(f.judge.baseline).toBeCloseTo(0.05);
+    expect(f.run(500, 0.5).names().at(-1)).toBe('smile');
+  });
+  it('少しの揺れでは、基準を動かさない', () => {
+    expect(started(0.12).run(2000, 0.04).judge.baseline).toBeCloseTo(0.12);
+  });
+  it('真顔に少し足りないまま5秒たったら、いまの顔を基準にして始める', () => {
     const f = started().run(500, 0.9);
     f.judge.next();
     f.run(5200, 0.3);

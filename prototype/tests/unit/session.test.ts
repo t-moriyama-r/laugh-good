@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type Entry, report, summarize } from '../../src/session';
 
 const entry = (e: Partial<Entry> = {}): Entry =>
-  ({ kind: 'photo', detected: false, feeling: 'none', sent: false, peak: 0.1, seconds: 3, ...e });
+  ({ kind: 'photo', detected: false, feeling: 'none', sent: false, peak: 0.1, seconds: 3, baseline: 0.05, face: 1, ...e });
 const many = (n: number, e: Partial<Entry> = {}) => Array.from({ length: n }, () => entry(e));
 
 describe('集計', () => {
@@ -40,9 +40,11 @@ describe('集計', () => {
 describe('送ってもらう文字', () => {
   it('数字だけを1枚1行で書く', () => {
     const text = report(
-      [entry({ detected: true, feeling: 'grinned', sent: true, peak: 0.512, seconds: 2.34 }), entry({ kind: 'video' })],
-      { device: 'iPhone', minutes: 1.25, detectMs: 12.4, battery: null });
-    expect(text.split('\n').slice(-2)).toEqual(['1,P,1,G,1,0.51,2.3', '2,V,0,N,0,0.10,3.0']);
+      [entry({ detected: true, feeling: 'grinned', sent: true, peak: 0.512, seconds: 2.34 }), entry({ kind: 'video', face: 0.405 })],
+      { threshold: 0.3, skipped: 1, device: 'iPhone', minutes: 1.25, detectMs: 12.4, battery: null });
+    expect(text.split('\n').slice(-2)).toEqual(['1,P,1,G,1,0.51,2.3,0.05,100', '2,V,0,N,0,0.10,3.0,0.05,41']);
+    expect(text).toContain('笑いとみなす幅 0.3');
+    expect(text).toContain('見た枚数: 2(表示できず飛ばした 1)');
     expect(text).toContain('判定1回 12ミリ秒 / 電池 不明');
   });
 });

@@ -9,10 +9,14 @@ export interface Entry {
   feeling: Feeling;
   /** 顔を送ることを選んだか(試作では、選んだことだけを記録する) */
   sent: boolean;
-  /** 真顔からいちばん上がった幅 */
+  /** 真顔からいちばん上がった幅。笑いと決めたら、そこで止める */
   peak: number;
   /** 見始めてから、笑うか次へ進むまでの秒数 */
   seconds: number;
+  /** 判定の基準にした真顔の強さ */
+  baseline: number;
+  /** 見ていた間に、顔が見えていた割合(0〜1)。低ければ、笑わなかったのではなく拾えなかったのかもしれない */
+  face: number;
 }
 
 /** 合格の線(仮)。docs/design-details/rules.md と同じ値 */
@@ -60,6 +64,10 @@ export function summarize(entries: readonly Entry[]): Summary {
 }
 
 export interface DeviceStats {
+  /** 笑いとみなす幅 */
+  threshold: number;
+  /** 表示できずに飛ばした枚数 */
+  skipped: number;
   device: string;
   minutes: number;
   /** 1回の判定にかかった時間(ミリ秒)の中央値 */
@@ -75,13 +83,13 @@ export function report(entries: readonly Entry[], d: DeviceStats): string {
   const s = summarize(entries);
   const pct = (x: number | null) => (x === null ? 'なし' : `${Math.round(x * 100)}%`);
   return [
-    '笑いの試作の結果',
-    `見た枚数: ${s.posts}`,
+    `笑いの試作の結果(形式2 / 笑いとみなす幅 ${d.threshold})`,
+    `見た枚数: ${s.posts}${d.skipped ? `(表示できず飛ばした ${d.skipped})` : ''}`,
     `Good!: ${s.goods}`,
     `判定と感覚が合った割合: ${pct(s.agreement)}`,
     `顔を送ると選んだ回数: ${s.sent}(${pct(s.sendRate)})`,
     `端末: ${d.device} / ${d.minutes.toFixed(1)}分 / 判定1回 ${d.detectMs === null ? '不明' : `${Math.round(d.detectMs)}ミリ秒`} / 電池 ${d.battery === null ? '不明' : `${Math.round(d.battery * 100)}%減`}`,
     entries.map((e, i) =>
-      [i + 1, e.kind === 'video' ? 'V' : 'P', e.detected ? 1 : 0, code[e.feeling], e.sent ? 1 : 0, e.peak.toFixed(2), e.seconds.toFixed(1)].join(',')).join('\n'),
+      [i + 1, e.kind === 'video' ? 'V' : 'P', e.detected ? 1 : 0, code[e.feeling], e.sent ? 1 : 0, e.peak.toFixed(2), e.seconds.toFixed(1), e.baseline.toFixed(2), Math.round(e.face * 100)].join(',')).join('\n'),
   ].join('\n');
 }
