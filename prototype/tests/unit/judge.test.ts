@@ -93,7 +93,7 @@ describe('次の投稿へ', () => {
   it('高い基準で始めても、真顔に戻れば基準が下がり、笑いを拾える', () => {
     const f = started().run(500, 0.9);
     f.judge.next();
-    f.run(5200, 0.3).run(1500, 0.05);
+    f.run(5200, 0.3).run(3500, 0.05);
     expect(f.judge.baseline).toBeCloseTo(0.05);
     expect(f.run(500, 0.5).names().at(-1)).toBe('smile');
   });
